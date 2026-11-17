@@ -1,5 +1,7 @@
 package com.linktracker.application.model;
 
 public enum SourceType {
-    GITHUB
+    GITHUB,
+    GITLAB,
+    STACK_OVERFLOW
 }

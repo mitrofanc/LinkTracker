@@ -114,6 +114,6 @@ class GitHubSourceParserTests {
     void rejectsUnsupportedOrAmbiguousAddresses(String url) {
         assertThatThrownBy(() -> parser.parse(url))
                 .isInstanceOf(InvalidSourceUrlException.class)
-                .hasMessage("Expected a GitHub repository URL: https://github.com/owner/repository");
+                .hasMessage("Expected a GitHub/GitLab project URL or a Stack Overflow question URL");
     }
 }

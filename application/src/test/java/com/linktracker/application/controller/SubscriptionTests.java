@@ -119,7 +119,7 @@ class SubscriptionTests {
     @ParameterizedTest
     @ValueSource(strings = {
         "{}", "{\"url\":null}", "{\"url\":\" \"}",
-        "{\"url\":\"https://gitlab.com/owner/repo\"}",
+        "{\"url\":\"https://unsupported.test/owner/repo\"}",
         "{\"url\":\"https://github.com/owner/repo/issues/1\"}",
         "{\"url\":\"not a URL\"}", "{\"url\":\"https://user:secret@github.com/owner/repo\"}",
         "{broken"
