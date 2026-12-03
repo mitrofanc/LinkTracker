@@ -15,6 +15,7 @@ server {
     location = /actuator/health {
         allow 127.0.0.1;
         deny all;
+        proxy_set_header Host $host;
         proxy_pass http://linktracker_application;
     }
 
