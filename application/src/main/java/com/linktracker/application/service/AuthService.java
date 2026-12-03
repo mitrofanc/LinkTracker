@@ -71,7 +71,7 @@ public class AuthService {
                         && "uq_users_email".equals(violation.getConstraintName())) {
                     throw new EmailAlreadyExistsException();
                 }
-            }
+                }
             throw exception;
         }
         return new RegisterResponse(user.getId(), user.getEmail(), Set.of(RoleName.USER), user.getCreatedAt());

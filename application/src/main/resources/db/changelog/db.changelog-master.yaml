@@ -17,3 +17,6 @@ databaseChangeLog:
   - include:
       file: changes/006-monitoring.sql
       relativeToChangelogFile: true
+  - include:
+      file: changes/007-product.sql
+      relativeToChangelogFile: true

@@ -29,6 +29,9 @@ public class GitHubSourceClient implements SourceClient {
                 || source.externalId().endsWith("/.") || source.externalId().endsWith("/..")) throw ProviderException.invalidResponse();
         String path = "/repos/" + source.externalId();
         var repository = http.get(path);
+        if (repository.path("private").asBoolean(true) || "internal".equals(optional(repository, "/visibility"))) {
+            throw new ProviderException("SOURCE_NOT_PUBLIC", 403, 0);
+        }
         String defaultBranch = optional(repository, "/default_branch");
         String branch = defaultBranch.isBlank() ? "HEAD" : defaultBranch;
         String web = "https://github.com/" + source.externalId();
@@ -67,7 +70,7 @@ public class GitHubSourceClient implements SourceClient {
                     Instant date = time(row, "/published_at");
                     return item(id, tag, web + "/releases/tag/" + encoded(tag), "published", date, date, id);
                 }));
-        return new SourceSnapshot(Instant.now(), feeds);
+        return new SourceSnapshot(Instant.now(), feeds, topics(repository.path("topics")));
     }
     private static FeedSnapshot old(MonitoringSource source, String feed) {
         return source.snapshot() == null ? null : source.snapshot().feeds().get(feed);

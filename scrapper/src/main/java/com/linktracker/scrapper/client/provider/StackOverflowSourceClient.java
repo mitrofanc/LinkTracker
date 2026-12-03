@@ -62,7 +62,7 @@ public class StackOverflowSourceClient implements SourceClient {
                     return item(id, text(row, "/body"), web + "#comment" + id + "_" + source.externalId(),
                             "posted", date, date, text(row, "/body"));
                 }));
-        SourceSnapshot snapshot = new SourceSnapshot(Instant.now(), feeds);
+        SourceSnapshot snapshot = new SourceSnapshot(Instant.now(), feeds, topics(q.path("tags")));
         // Bound the local freshness cache; durable state lives in Application, not here.
         cache.entrySet().removeIf(entry -> entry.getValue().observedAt().plusSeconds(60).isBefore(Instant.now()));
         if (cache.size() >= 1000) throw new ProviderException("PROVIDER_CACHE_CAPACITY", 503, 60);

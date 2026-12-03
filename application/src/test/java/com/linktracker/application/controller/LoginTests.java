@@ -205,12 +205,16 @@ class LoginTests {
         String userToken = auth.login(new LoginRequest(user.getEmail(), "test-password-123")).accessToken();
         mvc.perform(get("/admin/users").header("Authorization", "Bearer " + userToken))
                 .andExpect(status().isForbidden());
-        // No admin controller exists yet: 404 proves the request passed the role guard.
         jdbc.update("INSERT INTO user_roles(user_id, role_id) SELECT ?, id FROM roles WHERE name = 'ADMIN'",
                 user.getId());
         String adminToken = auth.login(new LoginRequest(user.getEmail(), "test-password-123")).accessToken();
         mvc.perform(get("/admin/users").header("Authorization", "Bearer " + adminToken))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$[0].email").value(user.getEmail()))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$[0].password_hash").doesNotExist());
+        jdbc.update("DELETE FROM user_roles WHERE user_id=? AND role_id=(SELECT id FROM roles WHERE name='ADMIN')", user.getId());
+        mvc.perform(get("/admin/users").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isForbidden());
     }
 
     @Test

@@ -7,8 +7,11 @@ import com.linktracker.application.model.Source;
 import com.linktracker.application.model.SourceType;
 import com.linktracker.application.model.Subscription;
 import com.linktracker.application.model.User;
+import com.linktracker.application.service.SubscriptionService;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
+import java.util.Set;
+import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -23,7 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
     "security.password.pepper=${TEST_PASSWORD_PEPPER}",
     "security.jwt.secret=${TEST_JWT_SECRET}",
     "spring.data.redis.host=${TEST_REDIS_HOST}",
-    "spring.data.redis.port=${TEST_REDIS_PORT}"
+    "spring.data.redis.port=${TEST_REDIS_PORT}",
+    "spring.jpa.properties.hibernate.generate_statistics=true"
 })
 @Transactional
 class SubscriptionRepositoryTests {
@@ -36,6 +40,37 @@ class SubscriptionRepositoryTests {
     private UserRepository users;
     @Autowired
     private EntityManager entityManager;
+    @Autowired
+    private SubscriptionService subscriptionService;
+
+    @Test
+    void subscriptionListDoesNotQueryOncePerSourceOrTagCollection() {
+        User owner = user("query-count@example.test");
+        Subscription first = new Subscription(owner, source("owner/first"));
+        first.replaceTags(Set.of("java", "spring"));
+        subscriptions.saveAndFlush(first);
+
+        var statistics = entityManager.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
+        entityManager.clear();
+        long before = statistics.getPrepareStatementCount();
+        assertThat(subscriptionService.list(owner.getId())).hasSize(1);
+        long singleSubscriptionQueries = statistics.getPrepareStatementCount() - before;
+
+        subscriptions.save(new Subscription(owner, source("owner/second")));
+        Subscription third = new Subscription(owner, source("owner/third"));
+        third.replaceTags(Set.of("postgresql"));
+        subscriptions.saveAndFlush(third);
+        entityManager.clear();
+
+        before = statistics.getPrepareStatementCount();
+        var result = subscriptionService.list(owner.getId());
+        assertThat(statistics.getPrepareStatementCount() - before).isEqualTo(singleSubscriptionQueries);
+        assertThat(singleSubscriptionQueries).isEqualTo(2);
+        assertThat(result).extracting(item -> item.source().externalId())
+                .containsExactly("owner/first", "owner/second", "owner/third");
+        assertThat(result).extracting(item -> item.tags())
+                .containsExactly(java.util.List.of("java", "spring"), java.util.List.of(), java.util.List.of("postgresql"));
+    }
 
     @Test
     void persistsSubscriptionAndReloadsItsSourceAndOwner() {

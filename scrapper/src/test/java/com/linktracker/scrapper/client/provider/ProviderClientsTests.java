@@ -55,6 +55,17 @@ class ProviderClientsTests {
     }
     @AfterEach void stopStub() { server.stop(0); executor.shutdownNow(); }
 
+    @Test void privateProjectsNeverFetchTheirFeedsEvenWithCredentials() {
+        phase.set(5);
+        var github = new GitHubSourceClient(json, base, "github-only", 10);
+        var gitlab = new GitLabSourceClient(json, base, "gitlab-only", 10);
+        assertThatThrownBy(() -> github.fetch(source("GITHUB", "owner/repo", null)))
+                .isInstanceOfSatisfying(ProviderException.class, error -> assertThat(error.code()).isEqualTo("SOURCE_NOT_PUBLIC"));
+        assertThatThrownBy(() -> gitlab.fetch(source("GITLAB", "group/sub/repo", null)))
+                .isInstanceOfSatisfying(ProviderException.class, error -> assertThat(error.code()).isEqualTo("SOURCE_NOT_PUBLIC"));
+        assertThat(requests).containsExactly("/repos/owner/repo", "/projects/group%2Fsub%2Frepo");
+    }
+
     @Test void githubBaselineUnchangedAndFourTypedChanges() {
         var client = new GitHubSourceClient(json, base, "github-only", 10);
         var baseline = client.fetch(source("GITHUB", "owner/repo", null));
@@ -170,8 +181,11 @@ class ProviderClientsTests {
         boolean changed = phase.get() == 1;
         String date = changed ? "2020-01-01T12:00:00Z" : "2020-01-01T10:00:00Z";
         if (path.startsWith("/bad-json")) return "not-json";
-        if (phase.get() == 4 && path.equals("/projects/group%2Fsub%2Frepo")) return "{\"empty_repo\":true,\"default_branch\":null}";
-        if (path.equals("/repos/owner/repo") || path.equals("/projects/group%2Fsub%2Frepo")) return "{\"default_branch\":\"main/branch\"}";
+        if (phase.get() == 4 && path.equals("/projects/group%2Fsub%2Frepo")) return "{\"visibility\":\"public\",\"empty_repo\":true,\"default_branch\":null}";
+        if (path.equals("/repos/owner/repo") || path.equals("/projects/group%2Fsub%2Frepo")) {
+            if (phase.get() == 5) return "{\"private\":true,\"visibility\":\"private\"}";
+            return "{\"private\":false,\"visibility\":\"public\",\"default_branch\":\"main/branch\"}";
+        }
         if (path.endsWith("/commits")) {
             boolean github = path.startsWith("/repos");
             String old = github ? "{\"sha\":\"old\",\"commit\":{\"message\":\"before\",\"committer\":{\"date\":\"2020-01-01T10:00:00Z\"}}}" : "{\"id\":\"old\",\"title\":\"before\",\"committed_date\":\"2020-01-01T10:00:00Z\"}";

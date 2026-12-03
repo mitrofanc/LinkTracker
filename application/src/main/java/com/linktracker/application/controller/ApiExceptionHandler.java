@@ -20,6 +20,11 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class ApiExceptionHandler {
 
+    @ExceptionHandler(com.linktracker.application.exception.ProductException.class)
+    public ResponseEntity<ApiError> productError(com.linktracker.application.exception.ProductException exception) {
+        return ResponseEntity.status(exception.status()).body(new ApiError(exception.getMessage(), exception.getMessage(), Map.of()));
+    }
+
     @ExceptionHandler(LoginRateLimitException.class)
     public ResponseEntity<ApiError> loginRateLimited(LoginRateLimitException exception) {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)

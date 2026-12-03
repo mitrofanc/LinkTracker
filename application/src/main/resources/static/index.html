@@ -3,16 +3,41 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#fafaf9">
+  <meta name="theme-color" content="#f8f6ee">
   <meta name="description" content="Link Tracker — личный список источников.">
   <title>Link Tracker</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%23282a29%22%2F%3E%3Cg%20transform%3D%22translate%284%204%29%22%20fill%3D%22none%22%20stroke%3D%22%23fafaf9%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22m10%2013%204-4m-6%207H7a5%205%200%200%201%200-10h4m2%200h4a5%205%200%200%201%200%2010h-4%22%20transform%3D%22rotate%28-35%2012%2012%29%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
+  <link id="site-icon" rel="icon" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
 </head>
 <body>
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-brand" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="15" fill="#fae9d4"/>
+      <path fill="#edac30" d="M53 6 42 20h7l-4 10 14-16h-8l4-8z"/>
+      <text x="8" y="19" fill="#9c281f" font-family="sans-serif" font-size="13" font-weight="bold" font-style="italic">95</text>
+      <path fill="#8e241e" d="M6 28h15l-4 7H9z"/>
+      <path fill="#d93626" stroke="#8e241e" stroke-width="2" stroke-linejoin="round" d="M6 37c3-4 9-5 14-6l6-8c2-2 5-3 9-3h4c4 0 7 2 9 6l4 7 4 2c3 2 4 6 3 10l-2 4c-1 2-3 3-6 3H14c-7 0-10-3-10-8 0-3 1-5 2-7Z"/>
+      <path fill="#f86b4a" d="M8 38c8-4 16-6 24-6h15l7 4-21 4z"/>
+      <path fill="#fff6e9" stroke="#8e241e" stroke-width="1.25" d="m24 32 5-8c1-1 3-2 6-2h4c3 0 5 2 7 5l3 5c-8-1-17 0-25 0Z"/>
+      <ellipse cx="34" cy="27.5" rx="2.7" ry="3.3" fill="#236686"/>
+      <ellipse cx="42" cy="27" rx="2.7" ry="3.3" fill="#236686"/>
+      <path stroke="#20323b" stroke-width="1.6" stroke-linecap="round" d="M35 27v1m8-1.5v1"/>
+      <path fill="#ffcf47" d="m25 36-6 7h7l-3 6 13-10h-8l3-3z"/>
+      <path fill="#85251e" d="M41 42q7 3 15-2c-2 7-10 10-15 2Z"/>
+      <path fill="#fff6e9" d="M43 43q6 1 11-2c-2 3-7 5-11 2Z"/>
+      <g fill="#34302d">
+        <circle cx="15" cy="51" r="6"/>
+        <circle cx="37" cy="51" r="7"/>
+      </g>
+      <g fill="#e87964">
+        <circle cx="15" cy="51" r="2"/>
+        <circle cx="37" cy="51" r="2.5"/>
+      </g>
+    </symbol>
     <symbol id="i-link" viewBox="0 0 24 24"><path d="m10 13 4-4m-6 7H7a5 5 0 0 1 0-10h4m2 0h4a5 5 0 0 1 0 10h-4" transform="rotate(-35 12 12)"/></symbol>
+    <symbol id="i-gitlab" viewBox="0 0 24 24"><path d="m3 12 2-7 3 7h8l3-7 2 7-9 8-9-8Zm5 0 4 8 4-8"/></symbol>
+    <symbol id="i-stack" viewBox="0 0 24 24"><path d="M5 16v5h14v-5M8 17h8m-8-3 8 1m-7-4 8 2m-6-5 7 3m-5-6 6 4"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></symbol>
@@ -33,7 +58,7 @@
     <section id="auth-panel" class="auth-layout" aria-label="Вход и регистрация">
       <button class="icon-button auth-help" type="button" data-help aria-label="Справка" title="Справка"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg></button>
       <div class="auth-box">
-        <h1 class="auth-brand"><a class="brand" href="/">linktracker<span class="brand-dot">.</span></a></h1>
+        <h1 class="auth-brand"><a class="brand" href="/"><svg class="brand-mark" aria-hidden="true"><use href="#i-brand"/></svg>Link Tracker</a></h1>
         <nav class="auth-tabs" aria-label="Выбор действия">
           <button id="show-login" type="button" aria-pressed="true">Вход</button>
           <button id="show-register" type="button" aria-pressed="false">Регистрация</button>
@@ -68,44 +93,106 @@
     </section>
     <section id="workspace" class="workspace" aria-label="Личный кабинет" hidden>
       <header class="topbar">
-        <a class="brand" href="/">linktracker<span class="brand-dot">.</span></a>
+        <a class="brand" href="#links"><svg class="brand-mark" aria-hidden="true"><use href="#i-brand"/></svg>Link Tracker</a>
+        <nav class="workspace-nav" aria-label="Личный кабинет">
+          <a href="#links">Мои ссылки</a>
+          <a href="#updates">Обновления</a>
+          <a id="admin-nav" href="#admin" hidden>Админ-панель</a>
+        </nav>
         <div class="account">
           <span id="account-email"></span>
           <button class="icon-button" type="button" data-help aria-label="Справка" title="Справка"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg></button>
           <button id="logout" class="icon-button" type="button" aria-label="Выйти из аккаунта" title="Выйти"><svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg></button>
         </div>
       </header>
-      <div class="workspace-content">
-        <div class="page-title"><h1 id="collection-title">Мои ссылки <span id="count" class="count">0</span></h1></div>
-        <section id="add-link" class="add-panel" aria-label="Добавить ссылку">
-          <form id="subscription-form">
-            <label for="source-url" class="sr-only">Ссылка на GitHub, GitLab или вопрос Stack Overflow</label>
-            <div class="url-field"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg><input id="source-url" name="url" type="url" placeholder="https://github.com/owner/repo" maxlength="2048" required></div>
-            <button class="primary" type="submit"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>Добавить</span></button>
-          </form>
-        </section>
-        <section id="collection" class="collection-panel" aria-labelledby="collection-title">
-          <div class="collection-tools">
-            <label class="search-field" for="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="search" type="search" placeholder="Поиск" autocomplete="off" aria-label="Найти репозиторий"></label>
-            <label class="sr-only" for="sort">Порядок ссылок</label>
-            <select id="sort"><option value="newest">Сначала новые</option><option value="oldest">Сначала старые</option><option value="name">По названию</option></select>
-            <button id="refresh" class="icon-button" type="button" aria-label="Обновить список" title="Обновить список"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></button>
+      <section id="catalog-page" class="workspace-content" aria-labelledby="collection-title">
+        <div class="page-title"><h1 id="collection-title" tabindex="-1">Мои ссылки</h1><span id="count" class="count" hidden></span></div>
+        <div class="workspace-layout">
+          <div class="workspace-catalog">
+            <section id="add-link" class="add-panel" aria-label="Добавить ссылку">
+              <form id="subscription-form">
+                <label for="source-url" class="sr-only">Ссылка на GitHub, GitLab или вопрос Stack Overflow</label>
+                <div class="url-field"><span class="url-prompt" aria-hidden="true">&gt;_</span><input id="source-url" name="url" type="url" placeholder="Вставьте ссылку на источник" maxlength="2048" required></div>
+                <button class="primary" type="submit"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>Добавить</span></button>
+              </form>
+            </section>
+            <section id="collection" class="collection-panel" aria-labelledby="collection-title">
+              <div class="collection-tools">
+                <label class="search-field" for="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="search" type="search" placeholder="Поиск по ссылкам" autocomplete="off" aria-label="Поиск по ссылкам"></label>
+                <label class="sr-only" for="sort">Порядок ссылок</label>
+                <select id="sort"><option value="newest">Сначала новые</option><option value="oldest">Сначала старые</option><option value="name">По названию</option></select>
+                <button id="refresh" class="icon-button" type="button" aria-label="Обновить список" title="Обновить список"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></button>
+              </div>
+              <p id="list-loading" class="list-notice" role="status" hidden>Загрузка…</p>
+              <div id="list-error" class="empty-state" hidden><h2>Не удалось загрузить ссылки</h2><p>Обновите список, чтобы повторить попытку.</p></div>
+              <div id="empty" class="empty-state"><svg class="icon empty-icon" aria-hidden="true"><use href="#i-link"/></svg><h2>Пока нет ссылок</h2><a class="text-action" href="#add-link">Добавить первую</a></div>
+              <div id="no-results" class="empty-state" hidden><h2>Ничего не найдено</h2><button id="clear-search" class="text-action" type="button">Сбросить поиск</button></div>
+              <ul id="subscriptions" class="subscriptions"></ul>
+              <p id="list-caption" class="sr-only" role="status" aria-live="polite"></p>
+            </section>
           </div>
-          <p id="list-loading" class="list-notice" role="status" hidden>Загрузка…</p>
-          <div id="list-error" class="empty-state" hidden><h2>Не удалось загрузить ссылки</h2><p>Обновите список, чтобы повторить попытку.</p></div>
-          <div id="empty" class="empty-state"><svg class="icon empty-icon" aria-hidden="true"><use href="#i-link"/></svg><h2>Пока нет ссылок</h2><a class="text-action" href="#add-link">Добавить первую</a></div>
-          <div id="no-results" class="empty-state" hidden><h2>Ничего не найдено</h2><button id="clear-search" class="text-action" type="button">Сбросить поиск</button></div>
-          <ul id="subscriptions" class="subscriptions"></ul>
-          <p id="list-caption" class="sr-only" role="status" aria-live="polite"></p>
-        </section>
-      </div>
+          <aside class="workspace-sidebar" aria-label="Telegram и рекомендации">
+            <details class="workspace-panel" id="telegram-panel">
+              <summary>Telegram<span class="panel-indicator" aria-hidden="true"></span></summary>
+              <p id="telegram-status" role="status"></p>
+              <div class="workspace-actions">
+                <button id="telegram-link" class="text-action" type="button" hidden>Создать ссылку</button>
+                <button id="telegram-refresh" class="text-action" type="button">Проверить привязку</button>
+                <a id="telegram-open" class="text-action" target="_blank" rel="noopener noreferrer" hidden>Открыть бота</a>
+              </div>
+            </details>
+            <details class="workspace-panel" id="recommendations-panel">
+              <summary>Рекомендации<span class="panel-indicator" aria-hidden="true"></span></summary>
+              <p>На что подписаны пользователи с похожими тегами. Чем больше общих тегов, тем выше результат.</p>
+              <button id="recommendations-refresh" class="text-action" type="button">Обновить</button>
+              <ul id="recommendations-list" class="workspace-list" aria-live="polite"></ul>
+            </details>
+          </aside>
+        </div>
+      </section>
+      <section id="updates-page" class="workspace-content" aria-labelledby="updates-title" hidden>
+        <div class="page-title updates-heading">
+          <h1 id="updates-title" tabindex="-1">Обновления</h1>
+          <button id="notifications-refresh" class="primary" type="button"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span>Обновить</span></button>
+        </div>
+        <ul id="notifications-list" class="workspace-list updates-list" aria-live="polite"></ul>
+        <button id="notifications-more" class="text-action updates-more" type="button" hidden>Показать ещё</button>
+      </section>
+      <section id="admin-page" class="workspace-content" aria-labelledby="admin-title" hidden>
+        <div class="page-title"><h1 id="admin-title" tabindex="-1">Админ-панель</h1></div>
+        <div class="collection-panel">
+          <div class="collection-tools admin-tools">
+            <label for="admin-view">Раздел</label>
+            <select id="admin-view">
+              <option value="users">Пользователи</option>
+              <option value="sources">Источники</option>
+              <option value="subscriptions">Подписки</option>
+            </select>
+            <button id="admin-refresh" class="text-action" type="button">Обновить</button>
+          </div>
+          <ul id="admin-list" class="workspace-list admin-list" aria-live="polite"></ul>
+        </div>
+        <button id="admin-more" class="text-action updates-more" type="button" hidden>Показать ещё</button>
+      </section>
     </section>
   </main>
+  <dialog id="tags-dialog" aria-labelledby="tags-title">
+    <form id="tags-form">
+      <div class="dialog-heading"><h2 id="tags-title">Теги подписки</h2></div>
+      <label for="tag-input">До 10 тегов через запятую</label>
+      <input id="tag-input" maxlength="340" autocomplete="off">
+      <p id="tags-error" role="alert"></p>
+      <div class="workspace-actions">
+        <button class="primary" type="submit">Сохранить</button>
+        <button id="tags-close" class="text-action" type="button">Отмена</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="help-dialog" aria-labelledby="help-title">
     <div class="dialog-heading"><h2 id="help-title">Справка</h2><button class="icon-button" type="button" id="close-help" aria-label="Закрыть"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
     <p>Добавляйте GitHub-репозитории, GitLab-проекты (включая вложенные группы) и вопросы Stack Overflow.</p>
     <p>Список сохраняется в аккаунте. После перезагрузки страницы нужно войти снова.</p>
-    <p>Автоматические проверки и уведомления пока не включены.</p>
+    <p>Изменения появляются в уведомлениях после проверки источника. Telegram можно привязать в кабинете.</p>
   </dialog>
 </body>
 </html>

@@ -10,6 +10,16 @@ import tools.jackson.databind.JsonNode;
 
 public final class ProviderData {
     private ProviderData() { }
+    static java.util.List<String> topics(JsonNode node) {
+        if (!node.isArray()) return null;
+        var topics = new java.util.TreeSet<String>();
+        for (JsonNode value : node) {
+            if (!value.isString()) continue;
+            String topic = value.asText().strip().toLowerCase(java.util.Locale.ROOT);
+            if (topic.matches("[a-z0-9][a-z0-9._+#-]{0,63}")) topics.add(topic);
+        }
+        return topics.stream().limit(32).toList();
+    }
     public static String text(JsonNode node, String pointer) {
         var value = node.at(pointer);
         if (value.isMissingNode() || value.isNull() || !value.isValueNode() || value.asText().isBlank()) throw ProviderException.invalidResponse();

@@ -13,6 +13,10 @@ import com.linktracker.application.repository.UserRepository;
 import com.linktracker.application.source.ParsedSource;
 import com.linktracker.application.source.SourceUrlResolver;
 import java.util.List;
+import java.util.Locale;
+import java.util.TreeSet;
+import com.linktracker.application.exception.ProductException;
+import org.springframework.http.HttpStatus;
 import lombok.RequiredArgsConstructor;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -70,10 +74,38 @@ public class SubscriptionService {
                 .orElseThrow(() -> new BadCredentialsException("Account is unavailable"));
     }
 
+    @Transactional
+    public SubscriptionResponse updateTags(long userId, long id, List<String> input) {
+        var subscription = owned(userId, id);
+        if (input == null || input.size() > 10) throw new ProductException(HttpStatus.BAD_REQUEST, "INVALID_TAGS");
+        var tags = new TreeSet<String>();
+        for (String value : input) {
+            if (value == null) throw new ProductException(HttpStatus.BAD_REQUEST, "INVALID_TAGS");
+            String tag = value.strip().toLowerCase(Locale.ROOT);
+            if (!tag.matches("[\\p{L}\\p{N}][\\p{L}\\p{N} ._+#-]{0,31}")) {
+                throw new ProductException(HttpStatus.BAD_REQUEST, "INVALID_TAGS");
+            }
+            tags.add(tag);
+        }
+        subscription.replaceTags(tags);
+        return response(subscription);
+    }
+
+    @Transactional
+    public void delete(long userId, long id) {
+        subscriptions.delete(owned(userId, id));
+    }
+
+    private Subscription owned(long userId, long id) {
+        activeUser(userId);
+        return subscriptions.lockOwned(id, userId)
+                .orElseThrow(() -> new ProductException(HttpStatus.NOT_FOUND, "SUBSCRIPTION_NOT_FOUND"));
+    }
+
     private static SubscriptionResponse response(Subscription subscription) {
         Source source = subscription.getSource();
         return new SubscriptionResponse(subscription.getId(),
                 new SourceResponse(source.getId(), source.getType(), source.getCanonicalUrl(), source.getExternalId()),
-                subscription.getCreatedAt());
+                subscription.getCreatedAt(), subscription.getTags().stream().sorted().toList());
     }
 }

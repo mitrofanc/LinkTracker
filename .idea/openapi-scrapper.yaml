@@ -1,0 +1,151 @@
+openapi: 3.1.0
+info:
+  title: LinkTracker Scrapper API
+  version: 1.0.0
+servers:
+- url: http://localhost:8081
+  description: Scrapper
+tags:
+- name: Manual check
+- name: Health
+paths:
+  /internal/monitored-sources/{id}/check:
+    post:
+      operationId: runSourceCheck
+      summary: Check a source and submit the results to Application
+      tags:
+      - Manual check
+      security:
+      - ServiceBearer: []
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+        required: true
+      responses:
+        '200':
+          description: Check receipt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckReceipt'
+        '400':
+          description: Invalid source ID, unsupported source type, or rejected submission
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid service token
+        '403':
+          description: SOURCE_NOT_PUBLIC or SOURCE_FEATURE_NOT_PUBLIC
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Source unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: CHECK_ALREADY_RUNNING, SNAPSHOT_SCHEMA_CHANGED, or rejected submission
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Declared Content-Length exceeds 4 MiB
+        '502':
+          description: Provider request or response error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Provider, Application, or service token unavailable. The token filter can return an empty
+            body.
+          headers:
+            Retry-After:
+              description: Seconds until the next attempt
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /actuator/health:
+    get:
+      operationId: health
+      summary: Read service health
+      tags:
+      - Health
+      responses:
+        '200':
+          description: Health status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+            application/vnd.spring-boot.actuator.v3+json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: Service is down or out of service
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+            application/vnd.spring-boot.actuator.v3+json:
+              schema:
+                $ref: '#/components/schemas/Health'
+components:
+  securitySchemes:
+    ServiceBearer:
+      type: http
+      scheme: bearer
+      description: Shared INTERNAL_API_TOKEN configured in both services
+  schemas:
+    CheckReceipt:
+      type: object
+      required:
+      - checkId
+      - sourceId
+      - revision
+      - baseline
+      - changeCount
+      properties:
+        checkId:
+          type: string
+          format: uuid
+        sourceId:
+          type: integer
+          format: int64
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+        baseline:
+          type: boolean
+        changeCount:
+          type: integer
+          minimum: 0
+    Error:
+      type: object
+      required:
+      - code
+      properties:
+        code:
+          type: string
+    Health:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          type: string

@@ -82,10 +82,18 @@ class MonitoringTests {
 
     @Test void changedSnapshotAndEventsCommitTogetherAndDoNotDuplicate() {
         long source = seed(); monitoring.accept(submission(source, 0, "a", false));
+        long other = jdbc.queryForObject("""
+                INSERT INTO users(email,password_hash,telegram_chat_id,telegram_verified_at)
+                VALUES ('other@example.test','hash-fixture',34562,now()) RETURNING id
+                """, Long.class);
+        jdbc.update("INSERT INTO subscriptions(user_id,source_id) VALUES (?,?)", other, source);
         var request = submission(source, 1, "b", true);
         assertThat(monitoring.accept(request).changeCount()).isEqualTo(1);
         assertThat(monitoring.accept(request).revision()).isEqualTo(2);
         assertThat(count("source_changes")).isEqualTo(1);
+        assertThat(count("notifications")).isEqualTo(2);
+        assertThat(jdbc.queryForList("SELECT telegram_status FROM notifications ORDER BY telegram_status", String.class))
+                .containsExactly("PENDING", "SKIPPED");
         assertThat(jdbc.queryForObject("SELECT kind FROM source_changes", String.class)).isEqualTo("COMMIT_ADDED");
         assertThat(monitoring.source(source).revision()).isEqualTo(2);
     }

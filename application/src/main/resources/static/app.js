@@ -13,6 +13,10 @@ const messages = {
   EMAIL_ALREADY_EXISTS: 'Этот email уже зарегистрирован. Попробуйте войти.',
   SUBSCRIPTION_ALREADY_EXISTS: 'Этот репозиторий уже есть в вашей коллекции.',
   INVALID_SOURCE_URL: 'Добавьте ссылку на GitHub/GitLab-проект или вопрос Stack Overflow без параметров и фрагмента.',
+  INVALID_TAGS: 'Можно сохранить до 10 тегов длиной до 32 символов.',
+  SUBSCRIPTION_NOT_FOUND: 'Подписка уже удалена или недоступна.',
+  TELEGRAM_DISABLED: 'Telegram не настроен на сервере.',
+  TELEGRAM_ALREADY_LINKED: 'Telegram уже привязан.',
   LOGIN_UNAVAILABLE: 'Вход временно недоступен. Попробуйте позже.'
 };
 
@@ -56,8 +60,17 @@ function signOut() {
   $('workspace').hidden = true;
   $('auth-panel').hidden = false;
   $('subscriptions').replaceChildren();
-  $('count').textContent = '0';
+  $('count').hidden = true;
+  $('notifications-more').hidden = true;
   $('account-email').textContent = '';
+  $('tags-dialog').close();
+  $('telegram-open').removeAttribute('href');
+  $('telegram-open').hidden = true;
+  $('telegram-status').textContent = '';
+  $('admin-nav').hidden = true;
+  $('admin-page').hidden = true;
+  for (const panel of document.querySelectorAll('.workspace-panel')) panel.open = false;
+  for (const list of document.querySelectorAll('.workspace-list')) list.replaceChildren();
   $('source-url').value = '';
   $('search').value = '';
   $('sort').value = 'newest';
@@ -156,19 +169,40 @@ function element(tag, className, text) {
   return node;
 }
 
+const providers = {
+  GITHUB: {host: 'github.com', label: 'GitHub', icon: 'github', style: 'github'},
+  GITLAB: {host: 'gitlab.com', label: 'GitLab', icon: 'gitlab', style: 'gitlab'},
+  STACK_OVERFLOW: {host: 'stackoverflow.com', label: 'Stack Overflow', icon: 'stack', style: 'stack'}
+};
+const sourceCount = new Intl.PluralRules('ru');
+const sourceCountLabels = {one: 'источник', few: 'источника', many: 'источников'};
+const sourceDate = new Intl.DateTimeFormat('ru-RU', {day: 'numeric', month: 'short', year: 'numeric'});
+
+function appendSourceName(node, type, externalId) {
+  const slash = externalId.lastIndexOf('/');
+  if ((type === 'GITHUB' || type === 'GITLAB') && slash > 0 && slash < externalId.length - 1) {
+    node.append(element('span', 'syntax-namespace', externalId.slice(0, slash)),
+      element('span', 'syntax-separator', '/'),
+      element('span', 'syntax-name', externalId.slice(slash + 1)));
+  } else if (type === 'STACK_OVERFLOW') {
+    const hash = element('span', 'syntax-separator', '#');
+    hash.setAttribute('aria-hidden', 'true');
+    node.append(hash, element('span', 'syntax-number', externalId));
+  } else {
+    node.textContent = externalId;
+  }
+}
+
 function repositoryRow(item) {
+  const {type, externalId, canonicalUrl} = item.source;
+  const provider = providers[type];
   const li = element('li', 'subscription-row');
-  const repoIcon = element('span', 'repo-icon');
-  repoIcon.append(icon(item.source.type === 'GITHUB' ? 'github' : 'link'));
+  const repoIcon = element('span', provider ? 'repo-icon ' + provider.style : 'repo-icon');
+  repoIcon.append(icon(provider?.icon || 'link'));
   const info = element('div', 'repo-info');
-  // Server strings are always text, never HTML. Only the matching provider host over HTTPS is navigable.
-  let url;
-  try {
-    const parsed = new URL(item.source.canonicalUrl);
-    const host = {GITHUB: 'github.com', GITLAB: 'gitlab.com', STACK_OVERFLOW: 'stackoverflow.com'}[item.source.type];
-    if (parsed.protocol === 'https:' && parsed.hostname === host && !parsed.port && !parsed.username && !parsed.password) url = parsed;
-  } catch { /* A malformed URL still renders safely as a non-clickable name. */ }
-  const name = element(url ? 'a' : 'span', 'repo-name', item.source.externalId);
+  const url = safeProviderUrl(canonicalUrl, type);
+  const name = element(url ? 'a' : 'span', 'repo-name');
+  appendSourceName(name, type, externalId);
   if (url) {
     name.href = url.href;
     name.target = '_blank';
@@ -176,26 +210,56 @@ function repositoryRow(item) {
   }
   const meta = element('time', 'repo-date');
   const date = new Date(item.createdAt);
-  const dateText = Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('ru-RU', {day: 'numeric', month: 'short', year: 'numeric'});
-  meta.textContent = `${{GITHUB: 'GitHub', GITLAB: 'GitLab', STACK_OVERFLOW: 'Stack Overflow'}[item.source.type] || ''}${dateText ? ' · ' + dateText : ''}`;
-  if (dateText) meta.dateTime = date.toISOString();
-  info.append(name);
-  li.append(repoIcon, info, meta);
+  if (item.createdAt && !Number.isNaN(date.getTime())) {
+    meta.textContent = sourceDate.format(date);
+    meta.dateTime = date.toISOString();
+  }
+  const sourceLine = element('div', 'source-line');
+  sourceLine.append(name);
+  if (provider) sourceLine.append(element('span', 'repo-provider ' + provider.style, provider.label));
+  info.append(sourceLine);
+  if (item.tags?.length) {
+    const tags = element('ul', 'row-tags');
+    tags.setAttribute('role', 'list');
+    tags.setAttribute('aria-label', 'Теги');
+    for (const value of item.tags) {
+      const tag = element('li', 'tag');
+      const hash = element('span', 'syntax-separator', '#');
+      hash.setAttribute('aria-hidden', 'true');
+      tag.append(hash, value);
+      tags.append(tag);
+    }
+    info.append(tags);
+  }
+  const actions = element('div', 'row-actions');
+  actions.append(action('Теги', async () => {
+    editSubscription = item.id;
+    $('tag-input').value = (item.tags || []).join(', ');
+    $('tags-error').textContent = '';
+    $('tags-dialog').showModal();
+    $('tag-input').focus();
+  }), action('Удалить', async () => {
+    if (!window.confirm('Удалить подписку на ' + externalId + '?')) return;
+    await api('/subscriptions/' + item.id, {method: 'DELETE', protectedRequest: true});
+    await loadSubscriptions();
+    notify('Подписка удалена.');
+  }));
   if (url) {
     const external = element('a', 'repo-external');
     external.href = url.href;
     external.target = '_blank';
     external.rel = 'noopener noreferrer';
-    external.setAttribute('aria-label', `Открыть ${item.source.externalId} в новой вкладке`);
+    external.setAttribute('aria-label', `Открыть ${externalId} в новой вкладке`);
     external.append(icon('external'));
-    li.append(external);
+    actions.append(external);
   }
+  li.append(meta, repoIcon, info, actions);
   return li;
 }
 
 function renderSubscriptions() {
   const query = $('search').value.trim().toLocaleLowerCase('ru');
-  const filtered = subscriptions.filter(item => `${item.source.externalId} ${item.source.canonicalUrl}`.toLocaleLowerCase('ru').includes(query));
+  const filtered = subscriptions.filter(item => `${item.source.externalId} ${item.source.canonicalUrl} ${(item.tags || []).join(' ')}`.toLocaleLowerCase('ru').includes(query));
   filtered.sort((a, b) => {
     if ($('sort').value === 'name') return a.source.externalId.localeCompare(b.source.externalId);
     const order = (Date.parse(b.createdAt) - Date.parse(a.createdAt)) || (b.id - a.id);
@@ -206,10 +270,32 @@ function renderSubscriptions() {
   $('subscriptions').replaceChildren(fragment);
   $('empty').hidden = !listReady || subscriptions.length !== 0;
   $('no-results').hidden = !listReady || subscriptions.length === 0 || filtered.length !== 0;
-  $('count').textContent = String(subscriptions.length);
+  $('count').textContent = `${subscriptions.length} ${sourceCountLabels[sourceCount.select(subscriptions.length)]}`;
+  $('count').hidden = !listReady;
   $('list-caption').textContent = !listReady ? 'Загрузка ссылок'
     : query ? `Найдено: ${filtered.length} из ${subscriptions.length}`
     : subscriptions.length ? `Ссылок в коллекции: ${subscriptions.length}` : 'Нет ссылок';
+}
+
+function showWorkspacePage() {
+  if ($('workspace').hidden) return;
+  const updates = location.hash === '#updates';
+  const admin = location.hash === '#admin' && !$('admin-nav').hidden;
+  $('catalog-page').hidden = updates || admin;
+  $('updates-page').hidden = !updates;
+  $('admin-page').hidden = !admin;
+  const pageHash = updates ? '#updates' : admin ? '#admin' : '#links';
+  for (const link of document.querySelectorAll('.workspace-nav a')) {
+    if (link.hash === pageHash) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  const title = $(updates ? 'updates-title' : admin ? 'admin-title' : 'collection-title');
+  document.title = title.textContent + ' — Link Tracker';
+  window.scrollTo(0, 0);
+  title.focus({preventScroll: true});
+  if (updates) return refreshNotifications();
+  if (admin) return busy($('admin-refresh'), () => loadAdmin());
+  if (!listReady) return busy($('refresh'), loadSubscriptions);
 }
 
 async function loadSubscriptions() {
@@ -278,13 +364,10 @@ $('login-form').addEventListener('submit', event => {
     const me = await api('/me', {protectedRequest: true});
     $('account-email').textContent = me.email;
     $('account-email').title = me.email;
+    $('admin-nav').hidden = !me.roles?.includes('ADMIN');
     $('auth-panel').hidden = true;
     $('workspace').hidden = false;
-    document.title = 'Мои ссылки — Link Tracker';
-    window.scrollTo(0, 0);
-    $('collection-title').setAttribute('tabindex', '-1');
-    $('collection-title').focus({preventScroll: true});
-    await loadSubscriptions();
+    await showWorkspacePage();
   }, 'Входим…');
 });
 $('subscription-form').addEventListener('submit', event => {
@@ -309,6 +392,7 @@ for (const link of document.querySelectorAll('a[href="#add-link"]')) {
     $('source-url').focus({preventScroll: true});
   });
 }
+window.addEventListener('hashchange', showWorkspacePage);
 const help = $('help-dialog');
 for (const button of document.querySelectorAll('[data-help]')) button.addEventListener('click', () => help.showModal());
 $('close-help').addEventListener('click', () => help.close());
@@ -316,5 +400,188 @@ help.addEventListener('click', event => {
   const rect = help.getBoundingClientRect();
   if (event.target === help && (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom)) help.close();
 });
+
+function action(label, onClick) {
+  const button = element('button', 'text-action', label);
+  button.type = 'button';
+  button.addEventListener('click', () => busy(button, onClick));
+  return button;
+}
+
+function safeProviderUrl(rawUrl, type) {
+  try {
+    const url = new URL(rawUrl);
+    if (url.protocol === 'https:' && url.hostname === providers[type]?.host && !url.port && !url.username && !url.password) return url;
+  } catch { /* A malformed URL is rendered as text. */ }
+  return null;
+}
+
+function providerLink(title, rawUrl, type) {
+  const url = safeProviderUrl(rawUrl, type);
+  if (!url) return element('span', '', title);
+  const link = element('a', 'repo-name', title);
+  link.href = url.href;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  return link;
+}
+
+function emptyRow(list, message) {
+  list.replaceChildren(element('li', '', message));
+}
+
+const notificationLabels = {
+  COMMIT_ADDED: 'Новый коммит', ISSUE_CREATED: 'Новая задача', ISSUE_CLOSED: 'Задача закрыта',
+  ISSUE_REOPENED: 'Задача открыта снова', ISSUE_UPDATED: 'Задача обновлена',
+  PULL_REQUEST_CREATED: 'Новый pull request', PULL_REQUEST_MERGED: 'Pull request влит',
+  PULL_REQUEST_CLOSED: 'Pull request закрыт', PULL_REQUEST_UPDATED: 'Pull request обновлён', PULL_REQUEST_REOPENED: 'Pull request открыт снова',
+  MERGE_REQUEST_CREATED: 'Новый merge request', MERGE_REQUEST_MERGED: 'Merge request влит',
+  MERGE_REQUEST_CLOSED: 'Merge request закрыт', MERGE_REQUEST_UPDATED: 'Merge request обновлён', MERGE_REQUEST_REOPENED: 'Merge request открыт снова',
+  RELEASE_PUBLISHED: 'Опубликован релиз', QUESTION_UPDATED: 'Вопрос обновлён',
+  ANSWER_CREATED: 'Новый ответ', ANSWER_UPDATED: 'Ответ обновлён', ANSWER_ACCEPTED: 'Ответ принят',
+  COMMENT_CREATED: 'Новый комментарий', COMMENT_UPDATED: 'Комментарий обновлён'
+};
+const telegramDelivery = {
+  SKIPPED: 'Только в кабинете', PENDING: 'Ожидает отправки в Telegram',
+  SENDING: 'Отправляется в Telegram', SENT: 'Отправлено в Telegram',
+  FAILED: 'Не отправлено в Telegram', UNCERTAIN: 'Подтверждение Telegram не получено'
+};
+
+let notificationsCursor = null;
+let notificationsVersion = 0;
+async function loadNotifications(more = false) {
+  const revision = ++notificationsVersion;
+  const list = $('notifications-list');
+  const page = await api('/notifications?limit=30' + (more && notificationsCursor ? '&before=' + notificationsCursor : ''),
+    {protectedRequest: true});
+  if (revision !== notificationsVersion) return;
+  if (!more) list.replaceChildren();
+  if (!more && !page.length) emptyRow(list, 'Пока нет уведомлений.');
+  for (const item of page) {
+    const row = element('li');
+    row.append(element('strong', '', (notificationLabels[item.kind] || 'Изменение источника') + ': '),
+      providerLink(item.title, item.url, item.sourceType),
+      element('small', '', new Date(item.createdAt).toLocaleString('ru-RU') + ' · ' + (telegramDelivery[item.telegramStatus] || '')));
+    list.append(row);
+  }
+  notificationsCursor = page.at(-1)?.id ?? null;
+  $('notifications-more').hidden = page.length < 30;
+}
+
+function refreshNotifications() {
+  return busy($('notifications-refresh'), () => loadNotifications(), 'Загрузка…');
+}
+
+async function loadTelegram() {
+  const status = await api('/telegram', {protectedRequest: true});
+  $('telegram-link').hidden = !status.enabled || status.linked;
+  if (status.linked || !status.enabled) $('telegram-open').hidden = true;
+  $('telegram-status').textContent = status.linked ? 'Telegram привязан.'
+    : status.enabled ? 'Создайте ссылку, откройте бота и нажмите «Запустить».' : 'Telegram не настроен на сервере.';
+}
+
+async function loadRecommendations() {
+  const list = $('recommendations-list');
+  const recommendations = await api('/recommendations', {protectedRequest: true});
+  list.replaceChildren();
+  if (!recommendations.length) emptyRow(list, 'Подходящих источников пока нет.');
+  for (const {source, topics, score} of recommendations) {
+    const row = element('li');
+    row.append(providerLink(source.externalId, source.canonicalUrl, source.type), action('Подписаться', async () => {
+      await api('/subscriptions', {method: 'POST', protectedRequest: true, body: {url: source.canonicalUrl}});
+      await Promise.all([loadSubscriptions(), loadRecommendations()]);
+      notify('Ссылка добавлена.');
+    }), element('small', '', 'Общих тегов: ' + score));
+    const matches = element('div', 'recommendation-topics');
+    for (const topic of topics) matches.append(element('span', 'recommendation-topic', '#' + topic));
+    row.append(matches);
+    list.append(row);
+  }
+}
+
+let adminCursor = 0;
+let adminVersion = 0;
+async function loadAdmin(more = false) {
+  const revision = ++adminVersion;
+  const view = $('admin-view').value;
+  const list = $('admin-list');
+  if (!more) {
+    emptyRow(list, 'Загрузка…');
+    $('admin-more').hidden = true;
+  }
+  let rows;
+  try {
+    rows = await api('/admin/' + view + '?limit=50&after=' + (more ? adminCursor : 0), {protectedRequest: true});
+  } catch (error) {
+    if (!more && accessToken && !error.cancelled && revision === adminVersion) emptyRow(list, 'Не удалось загрузить данные.');
+    throw error;
+  }
+  if (revision !== adminVersion) return;
+  if (!more) list.replaceChildren();
+  if (!more && !rows.length) emptyRow(list, 'Нет записей.');
+  for (const row of rows) {
+    const item = element('li', 'admin-row');
+    item.append(element('span', 'admin-id', '#' + row.id));
+    const title = view === 'users' ? element('strong', '', row.email)
+      : view === 'sources' ? providerLink(row.external_id, row.canonical_url, row.type)
+      : element('strong', '', 'Пользователь #' + row.user_id + ' · Источник #' + row.source_id);
+    const detail = view === 'users' ? ({ACTIVE: 'Активен', DISABLED: 'Отключён'}[row.status] || row.status)
+      : view === 'sources' ? ({GITHUB: 'GitHub', GITLAB: 'GitLab', STACK_OVERFLOW: 'Stack Overflow'}[row.type] || row.type)
+      : new Date(row.created_at).toLocaleDateString('ru-RU');
+    item.append(title, element('span', 'admin-meta', detail));
+    list.append(item);
+  }
+  adminCursor = rows.at(-1)?.id ?? 0;
+  $('admin-more').hidden = rows.length < 50;
+}
+
+let editSubscription = null;
+$('tags-close').addEventListener('click', () => $('tags-dialog').close());
+$('tags-form').addEventListener('submit', event => {
+  event.preventDefault();
+  busy(event.currentTarget, async () => {
+    const tags = $('tag-input').value.split(',').map(tag => tag.trim()).filter(Boolean);
+    $('tags-error').textContent = '';
+    try {
+      await api('/subscriptions/' + editSubscription + '/tags', {method: 'PUT', body: {tags}, protectedRequest: true});
+    } catch (error) {
+      if (!error.cancelled && $('tags-dialog').open) $('tags-error').textContent = error.message;
+      return;
+    }
+    $('tags-dialog').close();
+    await loadSubscriptions();
+    notify('Теги сохранены.');
+  });
+});
+for (const [panel, button, load] of [
+  ['telegram-panel', 'telegram-refresh', loadTelegram],
+  ['recommendations-panel', 'recommendations-refresh', loadRecommendations]
+]) {
+  const refresh = $(button);
+  refresh.addEventListener('click', () => busy(refresh, () => load()));
+  $(panel).addEventListener('toggle', () => {
+    if (accessToken && $(panel).open && !$(panel).hidden) busy(refresh, () => load());
+  });
+}
+$('notifications-refresh').addEventListener('click', refreshNotifications);
+$('notifications-more').addEventListener('click', event => busy(event.currentTarget, () => loadNotifications(true)));
+$('admin-more').addEventListener('click', event => busy(event.currentTarget, () => loadAdmin(true)));
+$('admin-refresh').addEventListener('click', event => busy(event.currentTarget, () => loadAdmin()));
+$('admin-view').addEventListener('change', event => busy(event.currentTarget, () => loadAdmin()));
+$('telegram-link').addEventListener('click', event => busy(event.currentTarget, async () => {
+  const data = await api('/telegram/link', {method: 'POST', protectedRequest: true});
+  const link = new URL(data.url);
+  if (link.origin !== 'https://t.me' || link.username || link.password) throw new Error('Ссылка Telegram недоступна.');
+  $('telegram-open').href = link.href;
+  $('telegram-open').hidden = false;
+  $('telegram-status').textContent = 'Ссылка действует до ' + new Date(data.expiresAt).toLocaleTimeString('ru-RU') + '.';
+}));
+// Reuse the header artwork for the browser tab icon.
+const brandMark = $('i-brand');
+const favicon = document.createElementNS(brandMark.namespaceURI, 'svg');
+favicon.setAttribute('viewBox', brandMark.getAttribute('viewBox'));
+for (const shape of brandMark.children) favicon.append(shape.cloneNode(true));
+$('site-icon').href = 'data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString(favicon));
+
 // An authentication token lives only in this page's memory, never in web storage.
 showAuth('login');
