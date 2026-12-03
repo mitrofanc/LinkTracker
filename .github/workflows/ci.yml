@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [master]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Configuration and JavaScript
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate GitHub Actions
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+      - name: Check JavaScript and shell syntax
+        run: |
+          node --check application/src/main/resources/static/app.js
+          for script in deploy/*.sh; do
+            bash -n "$script"
+          done
+      - name: Validate both Compose configurations
+        env:
+          DB_PASSWORD: compose-validation
+          PASSWORD_PEPPER: compose-validation
+          JWT_SECRET: compose-validation
+          INTERNAL_API_TOKEN: compose-validation
+          APPLICATION_IMAGE: ghcr.io/example/linktracker-application:validation
+          SCRAPPER_IMAGE: ghcr.io/example/linktracker-scrapper:validation
+          LINKTRACKER_DOMAIN: linktracker.example.test
+        run: |
+          docker compose --env-file /dev/null config --quiet
+          docker compose --env-file /dev/null -f docker-compose.yaml -f deploy/images.yaml config --quiet
+          docker compose --env-file /dev/null -f docker-compose.yaml -f deploy/images.yaml -f deploy/https.yaml config --quiet
+
+  application:
+    name: Application Maven tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: linktracker_test
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+        ports: ['5432/tcp']
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U test -d linktracker_test"
+          --health-interval 5s --health-timeout 3s --health-retries 12
+      redis:
+        image: redis:8-alpine
+        ports: ['6379/tcp']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: application/pom.xml
+      - name: Verify Application
+        working-directory: application
+        env:
+          TEST_DB_URL: jdbc:postgresql://127.0.0.1:${{ job.services.postgres.ports['5432'] }}/linktracker_test
+          TEST_DB_USERNAME: test
+          TEST_DB_PASSWORD: test
+          TEST_REDIS_HOST: 127.0.0.1
+          TEST_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
+        run: |
+          TEST_PASSWORD_PEPPER=$(openssl rand -hex 32)
+          TEST_JWT_SECRET=$(openssl rand -base64 32)
+          export TEST_PASSWORD_PEPPER TEST_JWT_SECRET
+          ./mvnw -B -ntp clean verify
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: application-test-reports
+          path: application/target/surefire-reports/*.xml
+          if-no-files-found: ignore
+
+  scrapper:
+    name: Scrapper Maven tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: scrapper/pom.xml
+      - name: Verify Scrapper
+        working-directory: scrapper
+        run: ./mvnw -B -ntp clean verify
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: scrapper-test-reports
+          path: scrapper/target/surefire-reports/*.xml
+          if-no-files-found: ignore

@@ -1,0 +1,85 @@
+name: Deploy LinkTracker
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linktracker-staging
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/master'
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      application_image: ${{ steps.images.outputs.application_image }}
+      scrapper_image: ${{ steps.images.outputs.scrapper_image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Publish images to GHCR
+        id: images
+        env:
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          namespace="ghcr.io/${GITHUB_REPOSITORY,,}"
+          for module in application scrapper; do
+            image="$namespace-$module"
+            metadata="$RUNNER_TEMP/linktracker-$module.json"
+            docker buildx build --platform linux/amd64 --push \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --tag "$image:$GITHUB_SHA" --metadata-file "$metadata" "./$module"
+            digest=$(jq -er '."containerimage.digest" | select(test("^sha256:[0-9a-f]{64}$"))' "$metadata")
+            printf '%s_image=%s@%s\n' "$module" "$image" "$digest" >> "$GITHUB_OUTPUT"
+          done
+
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || vars.AUTO_DEPLOY == 'true'
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: staging
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Deploy over SSH
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          LINKTRACKER_DOMAIN: ${{ vars.LINKTRACKER_DOMAIN }}
+          LINKTRACKER_PORT: ${{ vars.LINKTRACKER_PORT || '8080' }}
+          APPLICATION_IMAGE: ${{ needs.publish.outputs.application_image }}
+          SCRAPPER_IMAGE: ${{ needs.publish.outputs.scrapper_image }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          PASSWORD_PEPPER: ${{ secrets.PASSWORD_PEPPER }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          INTERNAL_API_TOKEN: ${{ secrets.INTERNAL_API_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_BOT_USERNAME: ${{ vars.TELEGRAM_BOT_USERNAME }}
+          PROVIDER_GITHUB_TOKEN: ${{ secrets.PROVIDER_GITHUB_TOKEN }}
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+          STACKEXCHANGE_KEY: ${{ secrets.STACKEXCHANGE_KEY }}
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: bash deploy/ssh.sh

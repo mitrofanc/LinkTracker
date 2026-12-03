@@ -1,0 +1,7 @@
+services:
+  application:
+    build: !reset null
+    image: ${APPLICATION_IMAGE:?Set APPLICATION_IMAGE}
+  scrapper:
+    build: !reset null
+    image: ${SCRAPPER_IMAGE:?Set SCRAPPER_IMAGE}

@@ -1,0 +1,12 @@
+services:
+  nginx:
+    environment:
+      LINKTRACKER_DOMAIN: ${LINKTRACKER_DOMAIN:?Set LINKTRACKER_DOMAIN}
+      NGINX_ENVSUBST_FILTER: '^LINKTRACKER_DOMAIN$'
+    ports: !override
+      - "80:80"
+      - "443:443"
+    volumes: !override
+      - ./deploy/nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - /var/www/linktracker-acme:/var/www/linktracker-acme:ro
