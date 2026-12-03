@@ -2,6 +2,11 @@ package com.linktracker.application.controller;
 
 import com.linktracker.application.dto.ApiError;
 import com.linktracker.application.exception.EmailAlreadyExistsException;
+import com.linktracker.application.exception.InvalidSourceUrlException;
+import com.linktracker.application.exception.SubscriptionAlreadyExistsException;
+import com.linktracker.application.exception.LoginRateLimitException;
+import com.linktracker.application.exception.LoginUnavailableException;
+import org.springframework.http.ResponseEntity;
 import java.util.Map;
 import java.util.TreeMap;
 import org.springframework.http.HttpStatus;
@@ -14,6 +19,36 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+
+    @ExceptionHandler(com.linktracker.application.exception.ProductException.class)
+    public ResponseEntity<ApiError> productError(com.linktracker.application.exception.ProductException exception) {
+        return ResponseEntity.status(exception.status()).body(new ApiError(exception.getMessage(), exception.getMessage(), Map.of()));
+    }
+
+    @ExceptionHandler(LoginRateLimitException.class)
+    public ResponseEntity<ApiError> loginRateLimited(LoginRateLimitException exception) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header("Retry-After", Long.toString(exception.getRetryAfterSeconds()))
+                .body(new ApiError("LOGIN_RATE_LIMITED", exception.getMessage(), Map.of()));
+    }
+
+    @ExceptionHandler(LoginUnavailableException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public ApiError loginUnavailable(LoginUnavailableException exception) {
+        return new ApiError("LOGIN_UNAVAILABLE", exception.getMessage(), Map.of());
+    }
+
+    @ExceptionHandler(InvalidSourceUrlException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiError invalidSourceUrl(InvalidSourceUrlException exception) {
+        return new ApiError("INVALID_SOURCE_URL", exception.getMessage(), Map.of());
+    }
+
+    @ExceptionHandler(SubscriptionAlreadyExistsException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ApiError subscriptionAlreadyExists(SubscriptionAlreadyExistsException exception) {
+        return new ApiError("SUBSCRIPTION_ALREADY_EXISTS", exception.getMessage(), Map.of());
+    }
 
     @ExceptionHandler(BadCredentialsException.class)
     @ResponseStatus(HttpStatus.UNAUTHORIZED)

@@ -33,9 +33,16 @@ public class SecurityConfig {
                 .logout(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(authorize -> authorize
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/app.js", "/styles.css").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/register", "/auth/login").permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         .requestMatchers(HttpMethod.GET, "/me").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/subscriptions").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/subscriptions").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/subscriptions/*/tags").authenticated()
+                        .requestMatchers(HttpMethod.DELETE, "/subscriptions/*").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/notifications", "/recommendations", "/telegram").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/telegram/link").authenticated()
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(resource -> resource
